@@ -1,10 +1,15 @@
-import {
-  AiDiagnosis,
-  aiDiagnosisSchema,
-  InspectionFormData,
-} from './inspectionSchema';
+import { z } from 'zod';
+import { AiDiagnosis, InspectionFormData } from './inspectionSchema';
+
+declare const process: { env: Record<string, string | undefined> };
 
 const OPENROUTER_MODEL = 'google/gemini-2.0-flash-001';
+
+const openRouterDiagnosisSchema = z.object({
+  riskSummary: z.string().min(1),
+  immediateActions: z.array(z.string()).default([]),
+  preventiveMeasures: z.array(z.string()).default([]),
+});
 
 export async function analyzeRiskWithOpenRouter(
   data: InspectionFormData
@@ -16,13 +21,9 @@ export async function analyzeRiskWithOpenRouter(
 
   const prompt = [
     'Evalúa el reporte de riesgo doméstico y responde SOLO con JSON válido.',
-    'Claves requeridas: nivelRiesgo ("BAJO" | "MEDIO" | "CRITICO"),',
-    'puntajeRiesgo (0-100), titulo, causaProbable,',
-    'accionesInmediatas (2 a 4 pasos), requiereProfesional (boolean),',
-    'especialistaSugerido, resumenTecnico.',
-    `Zona: ${data.zona} | Categoría: ${data.categoria} | Antigüedad: ${data.antiguedad}`,
-    `Señales: ${data.senales.join(', ')}`,
-    `Descripción: ${data.descripcion}`,
+    'Claves requeridas: riskSummary (string), immediateActions (string[]), preventiveMeasures (string[]).',
+    `Área: ${data.area} | Tipo de riesgo: ${data.hazardType} | Severidad: ${data.severity}`,
+    `Descripción: ${data.description}`,
   ].join('\n');
 
   const res = await fetch('https://openrouter.ai/api/v1/chat/completions', {
@@ -44,7 +45,7 @@ export async function analyzeRiskWithOpenRouter(
 
   const json = await res.json();
   const rawContent = json?.choices?.[0]?.message?.content;
-  const parsed = aiDiagnosisSchema.safeParse(JSON.parse(rawContent));
+  const parsed = openRouterDiagnosisSchema.safeParse(JSON.parse(rawContent));
 
   if (!parsed.success) {
     throw new Error('La respuesta de OpenRouter no cumplió el formato esperado');

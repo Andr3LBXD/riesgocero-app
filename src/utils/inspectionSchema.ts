@@ -8,3 +8,10 @@ export const inspectionSchema = z.object({
 });
 
 export type InspectionFormValues = z.infer<typeof inspectionSchema>;
+export type InspectionFormData = InspectionFormValues;
+
+export interface AiDiagnosis {
+  riskSummary: string;
+  immediateActions: string[];
+  preventiveMeasures: string[];
+}
